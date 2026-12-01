@@ -5,6 +5,7 @@ namespace LaraGram\Laraquest;
 use LaraGram\Laraquest\Connection\Curl;
 use LaraGram\Laraquest\Connection\NoResponseCurl;
 use LaraGram\Laraquest\Exceptions\TelegramApiException;
+use LaraGram\Laraquest\Websocket\Transport;
 
 trait Methode
 {
@@ -134,6 +135,7 @@ trait Methode
                 'default_con' => config('bot.default'),
                 'default_parameters' => config('laraquest.default_parameters') ?? [],
                 'throw_exceptions' => config('laraquest.throw_exceptions') ?? false,
+                'base_path' => function_exists('base_path') ? base_path() : getcwd(),
             ];
         } else {
             $this->resolvedConfig = [
@@ -143,6 +145,7 @@ trait Methode
                 'default_con' => null,
                 'default_parameters' => $_ENV['DEFAULT_PARAMETERS'] ?? [],
                 'throw_exceptions' => filter_var($_ENV['THROW_EXCEPTIONS'] ?? false, FILTER_VALIDATE_BOOL),
+                'base_path' => getcwd(),
             ];
         }
 
@@ -263,7 +266,8 @@ trait Methode
         $token = $this->resolveToken($connection);
         $apiServer = $this->resolveConfig()['api_server'];
 
-        $response = match ($mode) {
+        $config = $this->resolveConfig();
+        $response = Transport::send($connection, $token, (string) ($config['base_path'] ?? getcwd()), $method, $params, $mode === Mode::NO_RESPONSE_CURL->value) ?? match ($mode) {
             Mode::NO_RESPONSE_CURL->value => (new NoResponseCurl($token, $apiServer))->endpoint($method, $params),
             default => (new Curl($token, $apiServer))->endpoint($method, $params),
         };

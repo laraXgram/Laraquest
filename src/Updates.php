@@ -127,6 +127,69 @@ trait Updates
     }
 
     /**
+     * Receive updates over a WebSocket subscription of the LaraGram API
+     * Server, handing each to the callback as polling() does. The calls the
+     * callback makes go over the same connection.
+     *
+     * It returns when the subscription can't go on: the token is wrong, the
+     * server has no WebSocket subscriptions, a webhook is set, or another
+     * subscription took over; the reason is in laraquest.log.
+     */
+    public static function websocket(callable $callback, bool $dropPendingUpdates = false): void
+    {
+        global $data;
+
+        $receiver = new Laraquest();
+
+        // the receiver's own settings, whatever class this is called through
+        $client = (function () use ($dropPendingUpdates): Websocket\Client {
+            $this->update_type = 'polling';
+
+            $query = [];
+            if ($this->polling_allowed_updates !== null) {
+                $query['allowed_updates'] = json_encode($this->polling_allowed_updates);
+            }
+            if ($dropPendingUpdates) {
+                $query['drop_pending_updates'] = 'true';
+            }
+
+            return new Websocket\Client(
+                (string) ($this->resolveConfig()['api_server'] ?: 'https://api.telegram.org'),
+                $this->resolveToken($this->resolveConnection()),
+                $query,
+            );
+        })->call($receiver);
+
+        Websocket\Transport::attach($client);
+
+        try {
+            $client->connect();
+
+            while (true) {
+                $update = $client->nextUpdate();
+                if ($update === null) {
+                    continue;
+                }
+
+                $data = json_decode(json_encode($update));
+                $receiver->forgetUpdate();
+
+                try {
+                    $callback($receiver);
+                } catch (\Throwable $exception) {
+                    // one update that fails must not end the loop
+                    file_put_contents('laraquest.log', $exception->getMessage().PHP_EOL, FILE_APPEND);
+                }
+            }
+        } catch (Websocket\WebsocketException $exception) {
+            file_put_contents('laraquest.log', $exception->getMessage().PHP_EOL, FILE_APPEND);
+        } finally {
+            Websocket\Transport::detach($client);
+            $client->close();
+        }
+    }
+
+    /**
      * Get the raw update of the current request.
      *
      * @return object|null

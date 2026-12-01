@@ -77,6 +77,17 @@ Laraquest::polling(function(Laraquest $request){
 });
 ```
 
+### WebSocket
+With the [LaraGram API Server](https://laraxgram.github.io/v4/apiserver.html#websocket-subscriptions), updates may arrive over a WebSocket subscription instead. The server pushes each update the moment it arrives, and the calls you make in the callback go over the same connection:
+
+```php
+Laraquest::websocket(function(Laraquest $request){
+    $request->sendMessage($request->message->chat->id, "Hello, Laraquest!");
+});
+```
+
+A lost connection is opened again on its own, and the updates it had not confirmed are delivered again. Pass `dropPendingUpdates: true` to skip the updates that arrived while the bot was offline. The loop returns when the subscription can't go on (a wrong token, a webhook set for the bot, another subscription taking over, or a server without WebSocket subscriptions); the reason is written to `laraquest.log`.
+
 ### Responses
 
 Every method gives back a `Response`, which may be read as the array Telegram
