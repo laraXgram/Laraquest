@@ -155,6 +155,8 @@ trait Methode
             ?? $this->boundConnection
             ?? $this->concreteConnection(ConnectionRegistry::getDefaultConnection())
             ?? $this->concreteConnection($this->resolveConfig()['default_con'])
+            // a standalone bot configured with BOT_TOKEN alone
+            ?? (! class_exists(\LaraGram\Config\Repository::class) && isset($_ENV['BOT_TOKEN']) ? 'default' : null)
             ?? throw new \RuntimeException(
                 "No bot connection could be resolved. When the default connection is 'auto' it is detected "
                 ."from the incoming update; otherwise pick one with connection() or useConnection()."
