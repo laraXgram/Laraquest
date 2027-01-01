@@ -48,13 +48,6 @@ class Curl
         return curl_exec($this->curl);
     }
 
-    private function close(): void
-    {
-        if (PHP_VERSION_ID < 80000) {
-            curl_close($this->curl);
-        }
-    }
-
     public function endpoint(string $methode, array $content, bool $post = true): array
     {
         $this->init();
@@ -77,8 +70,6 @@ class Curl
                 'network' => true,
             ]);
         }
-
-        $this->close();
 
         $decoded = json_decode($result, true);
 
